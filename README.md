@@ -1,6 +1,6 @@
 # Quant Finance Lab
 
-Five projects adapted from my coursework at Fordham and Santa Clara. Each project starts with a market question, shows how I tested it, and explains what the result can tell us.
+Six projects adapted from my coursework at Fordham and Santa Clara. Each project starts with a market question, shows how I tested it, and explains what the result can tell us.
 
 | Project | Question | Example data |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ Five projects adapted from my coursework at Fordham and Santa Clara. Each projec
 | [Order-book execution](order-book-execution.ipynb) | How do time slicing and participation limits affect fills and cost relative to the midpoint? | Synthetic order book, with an optional LOBSTER replay |
 | [Structural credit risk](structural-credit-risk.ipynb) | How do leverage and equity volatility affect model-implied default probability? | Four fictional issuers with dated financial reports |
 | [U.S.–China import forecasting](us-china-import-forecast.qmd) | How well do seasonal forecasts from December 2023 track subsequent monthly imports? | U.S. Census Bureau data via FRED |
+| [Treasury yield-curve PCA](treasury-pca/) | How much of the movement across Treasury maturities can three components explain? | Federal Reserve H.15 via FRED |
 
 ### Trade forecasting result
 
