@@ -1,0 +1,77 @@
+---
+title: "Forecasting U.S. Imports from China"
+format: html
+execute:
+  message: false
+  warning: false
+---
+
+## The question
+
+Can seasonal time-series models track U.S. imports from China when recent trade patterns shift? I compare exponential smoothing (ETS) and seasonal ARIMA. Both models train on January 2005 through December 2023. I hold back January 2024 through March 2026 for evaluation.
+
+The input is the U.S. Census Bureau's monthly imports series, in millions of nominal dollars, as distributed by [FRED (IMPCH)](https://fred.stlouisfed.org/series/IMPCH). The CSV is a fixed snapshot for reproducibility. The series is not seasonally adjusted, so both models can learn an annual seasonal pattern.
+
+```{r}
+library(dplyr)
+library(tsibble)
+library(fable)
+library(fabletools)
+library(ggplot2)
+
+raw <- read.csv("imports-monthly.csv")
+imports <- tibble::tibble(
+  month = yearmonth(as.Date(raw$observation_date)),
+  imports = as.numeric(raw$IMPCH)
+) |>
+  arrange(month) |>
+  as_tsibble(index = month)
+
+stopifnot(
+  !anyNA(imports$imports),
+  !anyDuplicated(imports$month),
+  is_regular(imports),
+  !any(has_gaps(imports)$.gaps)
+)
+
+cutoff <- yearmonth("2023 Dec")
+train <- filter(imports, month <= cutoff)
+test <- filter(imports, month > cutoff)
+stopifnot(max(train$month) < min(test$month), nrow(test) == 27L)
+```
+
+## Fit and compare
+
+I select each model using only the training data. The forecasts all come from a single origin at the end of 2023, so the error metrics reflect an increasingly long forecast horizon.
+
+```{r}
+models <- train |>
+  model(ETS = ETS(imports), ARIMA = ARIMA(imports))
+
+forecasts <- forecast(models, new_data = test)
+
+scores <- accuracy(forecasts, imports) |>
+  select(.model, RMSE, MAE, MAPE) |>
+  arrange(RMSE)
+
+stopifnot(nrow(scores) == 2L, all(is.finite(scores$RMSE)))
+knitr::kable(scores, digits = 2, col.names = c("Model", "RMSE ($mm)", "MAE ($mm)", "MAPE (%)"))
+```
+
+## Where the forecasts missed
+
+```{r}
+#| label: fig-holdout
+#| fig-cap: "Actual U.S. imports and forecasts from the December 2023 origin."
+forecast_plot <- ggplot() +
+  geom_line(data = test, aes(as.Date(month), imports / 1000, color = "Actual"), linewidth = 1) +
+  geom_line(data = forecasts, aes(as.Date(month), .mean / 1000, color = .model), linewidth = .85) +
+  scale_color_manual(values = c(Actual = "#23262a", ARIMA = "#176968", ETS = "#ad542d")) +
+  labs(x = NULL, y = "Monthly imports ($ billions)", color = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+
+forecast_plot
+```
+
+The model with the lowest holdout RMSE in this run is **`r scores$.model[1]`**. The chart shows where the seasonal patterns stopped resembling actual imports, especially in 2025. A single holdout can show a forecasting miss. Identifying what drove the change would require additional evidence. A next step is to compare against a seasonal naive baseline at several forecast origins.
